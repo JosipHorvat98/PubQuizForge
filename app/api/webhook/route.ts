@@ -281,8 +281,35 @@ async function saveMembershipDownload(
 async function saveSubscriptionById(
     subscriptionId: string
 ): Promise<void> {
-    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-    await saveSubscription(subscription);
+    try {
+        const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+        await saveSubscription(subscription);
+    } catch (error) {
+        // Stripe "Send test webhook" events reference fake IDs. Those must not
+        // fail the endpoint (Stripe disables endpoints that keep erroring).
+        const code = (error as { code?: string })?.code;
+
+        if (code === "resource_missing") {
+            console.warn(
+                "Webhook references an unknown subscription (likely a test event):",
+                subscriptionId
+            );
+            return;
+        }
+
+        throw error;
+    }
+}
+
+export async function GET() {
+    return NextResponse.json({
+        ok: true,
+        stripeKeyMode: process.env.STRIPE_SECRET_KEY?.startsWith("sk_live")
+            ? "live"
+            : "test",
+        webhookSecretConfigured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+        siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? null
+    });
 }
 
 export async function POST(request: Request) {
