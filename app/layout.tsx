@@ -32,7 +32,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="hr">
+        <html lang="en">
             <body>
                 <AuthProvider>
                     <CartProvider>

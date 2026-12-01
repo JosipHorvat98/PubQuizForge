@@ -4,10 +4,12 @@
 import Link from "next/link";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { CheckoutConsent } from "@/components/checkout-consent";
 import { useCart } from "@/components/providers/cart-provider";
 import { useMembership } from "@/components/providers/membership-provider";
 import { startCheckout } from "@/lib/checkout";
 import { formatCents, formatPrice, parsePriceToCents } from "@/lib/price";
+import { useState } from "react";
 
 function amountFromPrice(price: string): number {
     return (parsePriceToCents(price) ?? 0) / 100;
@@ -16,6 +18,7 @@ function amountFromPrice(price: string): number {
 export default function CartPage() {
     const { items, removeItem, updateQuantity, clearCart } = useCart();
     const { isMember, entitlements } = useMembership();
+    const [consent, setConsent] = useState(false);
 
     const discountPercent =
         isMember && entitlements ? entitlements.extraPackDiscount : 0;
@@ -38,9 +41,15 @@ export default function CartPage() {
             return;
         }
 
+        if (!consent) {
+            alert("Please accept the Terms and confirm immediate access first.");
+            return;
+        }
+
         try {
             await startCheckout({
                 mode: "payment",
+                consent: true,
                 items: items.map((item) => ({
                     id: item.id,
                     title: item.title,
@@ -250,7 +259,13 @@ export default function CartPage() {
                             ) : null}
                         </div>
 
-                        <div className="flex flex-col gap-3 sm:flex-row">
+                        <CheckoutConsent
+                            id="cart-consent"
+                            checked={consent}
+                            onChange={setConsent}
+                        />
+
+                        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                             <Link
                                 href="/#packs"
                                 className="rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-center text-sm font-bold text-white hover:bg-white/10"
@@ -261,7 +276,8 @@ export default function CartPage() {
                             <button
                                 type="button"
                                 onClick={handleCheckout}
-                                className="rounded-xl bg-[var(--gold)] px-6 py-3 text-sm font-extrabold text-black hover:bg-[var(--gold-strong)]"
+                                disabled={!consent}
+                                className="rounded-xl bg-[var(--gold)] px-6 py-3 text-sm font-extrabold text-black hover:bg-[var(--gold-strong)] disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 Checkout Now
                             </button>

@@ -1,8 +1,11 @@
 // file: app/sitemap.ts
 import type { MetadataRoute } from "next";
 import { packs } from "@/data/site";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const base = (
         process.env.NEXT_PUBLIC_SITE_URL || "https://pubquizforge.com"
     ).replace(/\/+$/, "");
@@ -26,6 +29,31 @@ export default function sitemap(): MetadataRoute.Sitemap {
         "/round-explainer"
     ];
 
+    let newsEntries: MetadataRoute.Sitemap = [];
+
+    try {
+        const { data: posts } = await supabaseAdmin
+            .from("news_posts")
+            .select("slug, published_at, updated_at, created_at")
+            .eq("is_published", true)
+            .order("published_at", { ascending: false })
+            .limit(500);
+
+        newsEntries = (posts ?? []).map((post) => ({
+            url: `${base}/news/${post.slug}`,
+            lastModified: new Date(
+                post.updated_at ??
+                    post.published_at ??
+                    post.created_at ??
+                    now.toISOString()
+            ),
+            changeFrequency: "monthly" as const,
+            priority: 0.6
+        }));
+    } catch (error) {
+        console.error("sitemap: unable to load news posts:", error);
+    }
+
     return [
         ...staticRoutes.map((route) => ({
             url: `${base}${route}`,
@@ -38,6 +66,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
             lastModified: now,
             changeFrequency: "monthly" as const,
             priority: 0.6
-        }))
+        })),
+        ...newsEntries
     ];
 }

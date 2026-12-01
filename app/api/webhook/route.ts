@@ -312,6 +312,48 @@ export async function GET() {
     });
 }
 
+async function recordConsentFromSession(
+    session: Stripe.Checkout.Session
+): Promise<void> {
+    const acceptedAt = session.metadata?.consent_accepted_at;
+
+    if (!acceptedAt) {
+        return;
+    }
+
+    try {
+        const email =
+            session.customer_details?.email ??
+            session.customer_email ??
+            session.metadata?.email ??
+            null;
+
+        const { error } = await supabaseAdmin
+            .from("checkout_consents")
+            .upsert(
+                {
+                    session_id: session.id,
+                    email,
+                    user_id: session.metadata?.user_id || null,
+                    kind:
+                        session.mode === "subscription"
+                            ? "membership"
+                            : "pack",
+                    consent_version:
+                        session.metadata?.consent_version ?? "2026-11",
+                    accepted_at: acceptedAt
+                },
+                { onConflict: "session_id" }
+            );
+
+        if (error && !error.message.toLowerCase().includes("does not exist")) {
+            console.error("Unable to record checkout consent:", error.message);
+        }
+    } catch (error) {
+        console.error("Unable to record checkout consent:", error);
+    }
+}
+
 export async function POST(request: Request) {
     const signature = request.headers.get("stripe-signature");
 
@@ -345,6 +387,10 @@ export async function POST(request: Request) {
         switch (event.type) {
             case "checkout.session.completed": {
                 const session = event.data.object as Stripe.Checkout.Session;
+
+                // Persist the digital-content consent (email is only known here
+                // for guest checkouts).
+                await recordConsentFromSession(session);
 
                 if (session.mode === "payment") {
                     const soldPacks = await savePackDownloads(session);

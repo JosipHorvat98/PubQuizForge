@@ -1,6 +1,7 @@
 // file: app/api/contact/route.ts
 import { NextResponse } from "next/server";
 import { sendContactMessageEmail } from "@/lib/email";
+import { checkRateLimit, isHoneypotTripped } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
     try {
@@ -9,7 +10,29 @@ export async function POST(request: Request) {
             email?: string;
             subject?: string;
             message?: string;
+            honeypot?: string;
         };
+
+        if (isHoneypotTripped(body.honeypot)) {
+            return NextResponse.json({ success: true });
+        }
+
+        const limited = checkRateLimit(request, "contact", {
+            limit: 5,
+            windowMs: 60_000
+        });
+
+        if (!limited.allowed) {
+            return NextResponse.json(
+                { error: "Too many messages. Please try again in a minute." },
+                {
+                    status: 429,
+                    headers: {
+                        "Retry-After": String(limited.retryAfterSeconds)
+                    }
+                }
+            );
+        }
 
         const name = (body.name ?? "").trim();
         const email = (body.email ?? "").trim().toLowerCase();

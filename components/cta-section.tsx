@@ -13,9 +13,13 @@ export function CTASection() {
           </p>
 
           <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <button className="rounded-xl bg-[var(--gold)] px-6 py-3 text-sm font-extrabold text-black hover:bg-[var(--gold-strong)]">
+            <a
+              href="/samples/free-sample.pdf"
+              download="PubQuizForge-Free-Sample.pdf"
+              className="rounded-xl bg-[var(--gold)] px-6 py-3 text-sm font-extrabold text-black hover:bg-[var(--gold-strong)]"
+            >
               Download Free Sample
-            </button>
+            </a>
             <a
               href="#packs"
               className="rounded-xl border border-white/10 bg-white/4 px-6 py-3 text-sm font-bold text-white hover:bg-white/8"

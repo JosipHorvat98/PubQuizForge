@@ -11,6 +11,7 @@ export function ContactForm() {
     const [submitting, setSubmitting] = useState(false);
     const [done, setDone] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [honeypot, setHoneypot] = useState("");
 
     async function handleSubmit(event: React.FormEvent) {
         event.preventDefault();
@@ -27,7 +28,7 @@ export function ContactForm() {
             const response = await fetch("/api/contact", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, email, subject, message })
+                body: JSON.stringify({ name, email, subject, message, honeypot })
             });
 
             const result = (await response.json()) as { error?: string };
@@ -122,6 +123,17 @@ export function ContactForm() {
                     className="rounded-xl border border-white/10 bg-[var(--surface-2)] px-4 py-3 text-white outline-none placeholder:text-[var(--muted)] focus:border-[var(--gold)]"
                 />
             </div>
+
+            <input
+                type="text"
+                name="company"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                value={honeypot}
+                onChange={(event) => setHoneypot(event.target.value)}
+                className="hidden"
+            />
 
             {error ? (
                 <p className="text-sm font-semibold text-red-300">{error}</p>

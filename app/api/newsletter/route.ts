@@ -2,10 +2,35 @@
 import { NextResponse } from "next/server";
 import { subscribeNewsletter } from "@/lib/newsletter";
 import { sendNewsletterConfirmationEmail } from "@/lib/email";
+import { checkRateLimit, isHoneypotTripped } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
     try {
-        const body = (await request.json()) as { email?: string };
+        const body = (await request.json()) as {
+            email?: string;
+            honeypot?: string;
+        };
+
+        if (isHoneypotTripped(body.honeypot)) {
+            return NextResponse.json({ success: true });
+        }
+
+        const limited = checkRateLimit(request, "newsletter", {
+            limit: 5,
+            windowMs: 60_000
+        });
+
+        if (!limited.allowed) {
+            return NextResponse.json(
+                { error: "Too many attempts. Please try again shortly." },
+                {
+                    status: 429,
+                    headers: {
+                        "Retry-After": String(limited.retryAfterSeconds)
+                    }
+                }
+            );
+        }
 
         const email = (body.email ?? "").trim().toLowerCase();
 

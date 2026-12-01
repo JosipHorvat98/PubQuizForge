@@ -6,6 +6,7 @@ export type CheckoutPayload =
         unitAmount: number;
         quantity?: number;
         slug?: string;
+        consent?: boolean;
     }
     | {
         mode: "payment";
@@ -16,11 +17,13 @@ export type CheckoutPayload =
             quantity: number;
         }>;
         promoCode?: string;
+        consent?: boolean;
     }
     | {
         mode: "subscription";
         priceId: string;
         slug?: string;
+        consent?: boolean;
     };
 
 export async function startCheckout(payload: CheckoutPayload) {

@@ -7,6 +7,7 @@ import { notFound, useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { CheckoutConsent } from "@/components/checkout-consent";
 import { useCart } from "@/components/providers/cart-provider";
 import { useMembership } from "@/components/providers/membership-provider";
 import type { Pack } from "@/data/site";
@@ -23,6 +24,7 @@ export default function PackPage() {
     const params = useParams<{ slug: string }>();
     const { addItem } = useCart();
     const [quantity, setQuantity] = useState(1);
+    const [consent, setConsent] = useState(false);
     const [isAdded, setIsAdded] = useState(false);
     const [showToast, setShowToast] = useState(false);
     const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -155,11 +157,17 @@ export default function PackPage() {
             return;
         }
 
+        if (!consent) {
+            alert("Please accept the Terms and confirm immediate access first.");
+            return;
+        }
+
         try {
             const unitAmount = parsePriceToCents(pack.price) ?? 0;
 
             await startCheckout({
                 mode: "payment",
+                consent: true,
                 productName: pack.title,
                 unitAmount,
                 quantity,
@@ -253,7 +261,13 @@ export default function PackPage() {
                             </div>
                         </div>
 
-                        <div className="mt-6 grid gap-3">
+                        <CheckoutConsent
+                            id="pack-consent"
+                            checked={consent}
+                            onChange={setConsent}
+                        />
+
+                        <div className="mt-4 grid gap-3">
                             {unavailable ? (
                                 <>
                                     <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm font-semibold text-amber-200">
@@ -293,7 +307,8 @@ export default function PackPage() {
                                     <button
                                         type="button"
                                         onClick={handleBuyNow}
-                                        className="rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-white hover:bg-white/10"
+                                        disabled={!consent}
+                                        className="rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
                                     >
                                         Buy Now
                                     </button>

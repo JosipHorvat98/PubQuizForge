@@ -8,6 +8,7 @@ export function NewsletterForm() {
     const [submitting, setSubmitting] = useState(false);
     const [done, setDone] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [honeypot, setHoneypot] = useState("");
 
     async function handleSubmit(event: React.FormEvent) {
         event.preventDefault();
@@ -24,7 +25,7 @@ export function NewsletterForm() {
             const response = await fetch("/api/newsletter", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email })
+                body: JSON.stringify({ email, honeypot })
             });
 
             const result = (await response.json()) as { error?: string };
@@ -60,6 +61,16 @@ export function NewsletterForm() {
                 placeholder="you@example.com"
                 aria-label="Email address"
                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white outline-none placeholder:text-[var(--muted)] focus:border-[var(--gold)]"
+            />
+            <input
+                type="text"
+                name="company"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                value={honeypot}
+                onChange={(event) => setHoneypot(event.target.value)}
+                className="hidden"
             />
             <button
                 type="submit"

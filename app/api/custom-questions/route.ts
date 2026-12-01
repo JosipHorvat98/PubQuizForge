@@ -1,6 +1,7 @@
 // file: app/api/custom-questions/route.ts
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { checkRateLimit, isHoneypotTripped } from "@/lib/rate-limit";
 import {
     sendCustomQuestionConfirmationEmail,
     sendCustomQuestionEmail,
@@ -15,7 +16,32 @@ export async function POST(request: Request) {
             theme?: string;
             questionCount?: number;
             details?: string;
+            honeypot?: string;
         };
+
+        if (isHoneypotTripped(body.honeypot)) {
+            return NextResponse.json({ success: true });
+        }
+
+        const limited = checkRateLimit(request, "custom-questions", {
+            limit: 3,
+            windowMs: 10 * 60_000
+        });
+
+        if (!limited.allowed) {
+            return NextResponse.json(
+                {
+                    error:
+                        "Too many requests. Please try again in a few minutes."
+                },
+                {
+                    status: 429,
+                    headers: {
+                        "Retry-After": String(limited.retryAfterSeconds)
+                    }
+                }
+            );
+        }
 
         const name = (body.name ?? "").trim();
         const email = (body.email ?? "").trim().toLowerCase();

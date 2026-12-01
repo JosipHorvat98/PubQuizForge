@@ -15,6 +15,7 @@ export function CustomQuestionsForm() {
     const [submitting, setSubmitting] = useState(false);
     const [done, setDone] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [honeypot, setHoneypot] = useState("");
 
     async function handleSubmit(event: React.FormEvent) {
         event.preventDefault();
@@ -36,7 +37,8 @@ export function CustomQuestionsForm() {
                     email,
                     theme,
                     questionCount,
-                    details
+                    details,
+                    honeypot
                 })
             });
 
@@ -145,6 +147,17 @@ export function CustomQuestionsForm() {
                     placeholder="Audience, difficulty, specific topics, round ideas..."
                 />
             </div>
+
+            <input
+                type="text"
+                name="company"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                value={honeypot}
+                onChange={(event) => setHoneypot(event.target.value)}
+                className="hidden"
+            />
 
             <button
                 type="submit"

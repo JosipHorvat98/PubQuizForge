@@ -9,6 +9,7 @@ import { findActiveMembershipForEmail } from "@/lib/memberships";
 import type { Pack } from "@/data/site";
 import { getPacksMerged } from "@/lib/packs-server";
 import { parsePriceToCents } from "@/lib/price";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import {
     getPlanEntitlements,
     packHasPdf,
@@ -44,17 +45,61 @@ type CheckoutRequestBody =
         unitAmount: number;
         quantity?: number;
         slug?: string;
+        consent?: boolean;
     }
     | {
         mode: "payment";
         items: PaymentItem[];
         promoCode?: string;
+        consent?: boolean;
     }
     | {
         mode: "subscription";
         priceId: string;
         slug?: string;
+        consent?: boolean;
     };
+
+const CONSENT_VERSION = "2026-11";
+
+function requestIp(request: Request): string | null {
+    const forwarded = request.headers.get("x-forwarded-for");
+    const first = forwarded?.split(",")[0]?.trim();
+
+    return first || request.headers.get("x-real-ip") || null;
+}
+
+/**
+ * Evidence trail for the digital-content withdrawal waiver. Best-effort: a
+ * missing `checkout_consents` table (migration 005) must never block a sale.
+ */
+async function recordConsent(params: {
+    request: Request;
+    sessionId: string;
+    kind: string;
+    consentAcceptedAt: string;
+    email: string | null;
+    userId: string | null;
+}): Promise<void> {
+    try {
+        const { error } = await supabaseAdmin.from("checkout_consents").insert({
+            session_id: params.sessionId,
+            email: params.email,
+            user_id: params.userId,
+            kind: params.kind,
+            consent_version: CONSENT_VERSION,
+            accepted_at: params.consentAcceptedAt,
+            ip: requestIp(params.request),
+            user_agent: params.request.headers.get("user-agent")
+        });
+
+        if (error && !error.message.toLowerCase().includes("does not exist")) {
+            console.error("Unable to record checkout consent:", error.message);
+        }
+    } catch (error) {
+        console.error("Unable to record checkout consent:", error);
+    }
+}
 
 function parseEuroPriceToCents(price: string): number {
     const cents = parsePriceToCents(price);
@@ -187,6 +232,18 @@ function findTierAccessError(
 export async function POST(request: Request) {
     try {
         const body = (await request.json()) as CheckoutRequestBody;
+
+        if (body.consent !== true) {
+            return NextResponse.json(
+                {
+                    error:
+                        "Please accept the Terms and confirm immediate access before checkout."
+                },
+                { status: 400 }
+            );
+        }
+
+        const consentAcceptedAt = new Date().toISOString();
         const allPacks = await getPacksMerged();
 
         if (body.mode === "payment" && "items" in body) {
@@ -266,8 +323,19 @@ export async function POST(request: Request) {
                 allow_promotion_codes: true,
                 line_items: lineItems,
                 metadata: {
-                    slugs: JSON.stringify(body.items.map((item) => item.id))
+                    slugs: JSON.stringify(body.items.map((item) => item.id)),
+                    consent_version: CONSENT_VERSION,
+                    consent_accepted_at: consentAcceptedAt
                 }
+            });
+
+            await recordConsent({
+                request,
+                sessionId: session.id,
+                kind: "pack",
+                consentAcceptedAt,
+                email: customerEmail,
+                userId: null
             });
 
             if (!session.url) {
@@ -350,8 +418,19 @@ export async function POST(request: Request) {
                     }
                 ],
                 metadata: {
-                    slug
+                    slug,
+                    consent_version: CONSENT_VERSION,
+                    consent_accepted_at: consentAcceptedAt
                 }
+            });
+
+            await recordConsent({
+                request,
+                sessionId: session.id,
+                kind: "pack",
+                consentAcceptedAt,
+                email: customerEmail,
+                userId: null
             });
 
             if (!session.url) {
@@ -404,16 +483,29 @@ export async function POST(request: Request) {
                     user_id: user.id,
                     email: user.email,
                     plan_id: planId,
-                    slug: planId
+                    slug: planId,
+                    consent_version: CONSENT_VERSION,
+                    consent_accepted_at: consentAcceptedAt
                 },
                 subscription_data: {
                     metadata: {
                         user_id: user.id,
                         email: user.email,
                         plan_id: planId,
-                        slug: planId
+                        slug: planId,
+                        consent_version: CONSENT_VERSION,
+                        consent_accepted_at: consentAcceptedAt
                     }
                 }
+            });
+
+            await recordConsent({
+                request,
+                sessionId: session.id,
+                kind: "membership",
+                consentAcceptedAt,
+                email: user.email,
+                userId: user.id
             });
 
             if (!session.url) {
