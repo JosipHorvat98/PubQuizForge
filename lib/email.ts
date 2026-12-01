@@ -259,6 +259,44 @@ export async function sendNewsletterConfirmationEmail(to: string): Promise<void>
     });
 }
 
+/**
+ * Double opt-in: asks the subscriber to confirm before joining the list.
+ * Resend resolves `{ error }` instead of throwing, so it is checked explicitly.
+ */
+export async function sendNewsletterDoubleOptInEmail(opts: {
+    to: string;
+    token: string;
+}): Promise<void> {
+    const resend = resendOrNull();
+
+    if (!resend) {
+        return;
+    }
+
+    const confirmUrl = `${SITE_URL}/api/newsletter/confirm?token=${encodeURIComponent(
+        opts.token
+    )}`;
+
+    const html = [
+        `<h2>One click to confirm</h2>`,
+        `<p>Please confirm you want to receive the PubQuizForge newsletter.</p>`,
+        `<p><a href="${confirmUrl}" style="display:inline-block;background:#f5c842;color:#111;padding:12px 20px;border-radius:8px;font-weight:700;text-decoration:none;">Confirm subscription</a></p>`,
+        `<p style="color:#888;font-size:12px;">If you did not request this, you can ignore this email — nothing else will be sent to you.</p>`
+    ].join("\n");
+
+    const { error } = await resend.emails.send({
+        from: EMAIL_FROM,
+        to: [opts.to],
+        ...(PUBLISHER_EMAIL ? { replyTo: PUBLISHER_EMAIL } : {}),
+        subject: "Confirm your PubQuizForge newsletter subscription",
+        html
+    });
+
+    if (error) {
+        console.error("Newsletter double opt-in email failed:", error);
+    }
+}
+
 export type NewsletterBroadcastResult = {
     sent: number;
     failed: number;

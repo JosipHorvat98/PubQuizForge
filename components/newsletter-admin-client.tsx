@@ -11,7 +11,21 @@ export type NewsletterAdminSubscriber = {
     source: string;
     created_at: string | null;
     unsubscribed_at: string | null;
+    confirmed_at?: string | null;
 };
+
+function subscriberStatus(entry: NewsletterAdminSubscriber): string {
+    if (!entry.is_active) {
+        return "inactive";
+    }
+
+    // `undefined` means migration 006 is not applied yet (single opt-in).
+    if (entry.confirmed_at === null) {
+        return "pending";
+    }
+
+    return "active";
+}
 
 const inputClass =
     "w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-white/25";
@@ -24,7 +38,9 @@ export function NewsletterAdminClient({
     emailFrom?: string;
 }) {
     const router = useRouter();
-    const activeCount = subscribers.filter((entry) => entry.is_active).length;
+    const activeCount = subscribers.filter(
+        (entry) => subscriberStatus(entry) === "active"
+    ).length;
     const usesSandboxFrom = /resend\.dev/i.test(emailFrom);
 
     const [subject, setSubject] = useState("");
@@ -36,14 +52,16 @@ export function NewsletterAdminClient({
     const hasSubscribers = subscribers.length > 0;
 
     function handleExportCsv() {
-        const header = "email,is_active,source,created_at,unsubscribed_at";
+        const header =
+            "email,status,source,created_at,unsubscribed_at,confirmed_at";
         const rows = subscribers.map((entry) =>
             [
                 `"${entry.email}"`,
-                entry.is_active ? "active" : "inactive",
+                subscriberStatus(entry),
                 `"${entry.source}"`,
                 entry.created_at ?? "",
-                entry.unsubscribed_at ?? ""
+                entry.unsubscribed_at ?? "",
+                entry.confirmed_at ?? ""
             ].join(",")
         );
         const csv = [header, ...rows].join("\n");

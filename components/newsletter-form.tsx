@@ -7,6 +7,7 @@ export function NewsletterForm() {
     const [email, setEmail] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [done, setDone] = useState(false);
+    const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [honeypot, setHoneypot] = useState("");
 
@@ -28,12 +29,16 @@ export function NewsletterForm() {
                 body: JSON.stringify({ email, honeypot })
             });
 
-            const result = (await response.json()) as { error?: string };
+            const result = (await response.json()) as {
+                error?: string;
+                pending?: boolean;
+            };
 
             if (!response.ok) {
                 throw new Error(result.error ?? "Unable to subscribe.");
             }
 
+            setPending(Boolean(result.pending));
             setDone(true);
         } catch (e) {
             setError(
@@ -47,7 +52,9 @@ export function NewsletterForm() {
     if (done) {
         return (
             <p className="text-sm font-semibold text-green-300">
-                You&apos;re on the list!
+                {pending
+                    ? "Check your inbox to confirm your subscription."
+                    : "You're on the list!"}
             </p>
         );
     }

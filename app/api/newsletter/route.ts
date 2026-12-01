@@ -1,7 +1,10 @@
 // file: app/api/newsletter/route.ts
 import { NextResponse } from "next/server";
 import { subscribeNewsletter } from "@/lib/newsletter";
-import { sendNewsletterConfirmationEmail } from "@/lib/email";
+import {
+    sendNewsletterConfirmationEmail,
+    sendNewsletterDoubleOptInEmail
+} from "@/lib/email";
 import { checkRateLimit, isHoneypotTripped } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
@@ -41,20 +44,34 @@ export async function POST(request: Request) {
             );
         }
 
-        const ok = await subscribeNewsletter(email, "footer");
+        const result = await subscribeNewsletter(email, "footer");
 
-        if (!ok) {
+        if (result.status === "failed") {
             throw new Error("Database insert failed");
         }
 
-        // Confirmation to the subscriber — best-effort.
+        if (result.status === "pending") {
+            // Double opt-in: confirmation link must be clicked first.
+            try {
+                await sendNewsletterDoubleOptInEmail({
+                    to: email,
+                    token: result.token
+                });
+            } catch (error) {
+                console.error("Newsletter confirmation email failed:", error);
+            }
+
+            return NextResponse.json({ success: true, pending: true });
+        }
+
+        // Already confirmed (or single opt-in fallback): welcome email.
         try {
             await sendNewsletterConfirmationEmail(email);
         } catch (error) {
             console.error("Newsletter confirmation email failed:", error);
         }
 
-        return NextResponse.json({ success: true });
+        return NextResponse.json({ success: true, pending: false });
     } catch (error) {
         console.error("Newsletter subscribe error:", error);
 

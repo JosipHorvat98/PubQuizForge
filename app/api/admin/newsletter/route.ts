@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { logAdminAction } from "@/lib/admin-audit";
 import {
+    listConfirmedNewsletterRecipients,
     listNewsletterSubscribers,
     unsubscribeNewsletter
 } from "@/lib/newsletter";
@@ -54,10 +55,7 @@ export async function POST(request: Request) {
         );
     }
 
-    const subscribers = await listNewsletterSubscribers();
-    const recipients = subscribers
-        .filter((entry) => entry.is_active)
-        .map((entry) => entry.email);
+    const recipients = await listConfirmedNewsletterRecipients();
 
     if (!recipients.length) {
         return NextResponse.json(
