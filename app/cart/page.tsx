@@ -8,6 +8,7 @@ import { CheckoutConsent } from "@/components/checkout-consent";
 import { useCart } from "@/components/providers/cart-provider";
 import { useMembership } from "@/components/providers/membership-provider";
 import { startCheckout } from "@/lib/checkout";
+import { trackEvent } from "@/lib/analytics";
 import { formatCents, formatPrice, parsePriceToCents } from "@/lib/price";
 import { useState } from "react";
 
@@ -45,6 +46,11 @@ export default function CartPage() {
             alert("Please accept the Terms and confirm immediate access first.");
             return;
         }
+
+        trackEvent("begin_checkout", {
+            source: "cart",
+            items: items.length
+        });
 
         try {
             await startCheckout({

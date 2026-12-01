@@ -447,6 +447,33 @@ export async function POST(request: Request) {
                 break;
             }
 
+            case "invoice.payment_failed": {
+                const invoice = event.data.object as Stripe.Invoice;
+
+                console.warn(
+                    "Invoice payment failed:",
+                    invoice.id,
+                    invoice.customer
+                );
+
+                const invoiceWithSubscription = invoice as Stripe.Invoice & {
+                    subscription?: string | Stripe.Subscription | null;
+                };
+
+                if (invoiceWithSubscription.subscription) {
+                    const subscriptionId =
+                        typeof invoiceWithSubscription.subscription ===
+                        "string"
+                            ? invoiceWithSubscription.subscription
+                            : invoiceWithSubscription.subscription.id;
+
+                    // Syncs the new status (usually past_due) into Supabase.
+                    await saveSubscriptionById(subscriptionId);
+                }
+
+                break;
+            }
+
             default:
                 break;
         }

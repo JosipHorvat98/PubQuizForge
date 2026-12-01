@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 
 export function NewsletterForm() {
     const [email, setEmail] = useState("");
@@ -40,6 +41,9 @@ export function NewsletterForm() {
 
             setPending(Boolean(result.pending));
             setDone(true);
+            trackEvent("newsletter_signup", {
+                pending: Boolean(result.pending)
+            });
         } catch (e) {
             setError(
                 e instanceof Error ? e.message : "Unable to subscribe."

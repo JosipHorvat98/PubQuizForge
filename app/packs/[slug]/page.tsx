@@ -18,6 +18,7 @@ import {
     PACK_TIER_LABEL
 } from "@/lib/entitlements";
 import { startCheckout } from "@/lib/checkout";
+import { trackEvent } from "@/lib/analytics";
 import { formatPrice, parsePriceToCents } from "@/lib/price";
 
 export default function PackPage() {
@@ -161,6 +162,12 @@ export default function PackPage() {
             alert("Please accept the Terms and confirm immediate access first.");
             return;
         }
+
+        trackEvent("begin_checkout", {
+            source: "pack_page",
+            pack: pack.id,
+            quantity
+        });
 
         try {
             const unitAmount = parsePriceToCents(pack.price) ?? 0;

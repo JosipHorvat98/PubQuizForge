@@ -8,6 +8,7 @@ import { Header } from "@/components/header";
 import { CheckoutConsent } from "@/components/checkout-consent";
 import { plans } from "@/data/site";
 import { startCheckout } from "@/lib/checkout";
+import { trackEvent } from "@/lib/analytics";
 import { useAuth } from "@/components/providers/auth-provider";
 import { subscriptionPriceIds } from "@/lib/subscription-prices";
 
@@ -75,6 +76,8 @@ export default function MembershipsPage() {
       setLoadingPlan(planId);
       sessionStorage.setItem(CHECKOUT_STORAGE_KEY, planId);
       sessionStorage.removeItem(CHECKOUT_RETURN_KEY);
+
+      trackEvent("subscribe_click", { plan: planId });
 
       await startCheckout({
         mode: "subscription",

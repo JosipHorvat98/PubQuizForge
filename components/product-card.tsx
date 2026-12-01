@@ -8,6 +8,7 @@ import type { Pack } from "@/data/site";
 import { useCart } from "@/components/providers/cart-provider";
 import { useMembership } from "@/components/providers/membership-provider";
 import { formatCents, formatPrice, parsePriceToCents } from "@/lib/price";
+import { trackEvent } from "@/lib/analytics";
 import {
     canRedeemWithCredits,
     canAccessPackWithPlanId,
@@ -244,13 +245,17 @@ export function ProductCard({ pack }: ProductCardProps) {
                     ) : (
                         <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
                                 addItem({
                                     id: pack.id,
                                     title: pack.title,
                                     price: formatPrice(pack.price)
-                                })
-                            }
+                                });
+                                trackEvent("add_to_cart", {
+                                    pack: pack.id,
+                                    price: formatPrice(pack.price)
+                                });
+                            }}
                             className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/10"
                         >
                             Add to Cart
