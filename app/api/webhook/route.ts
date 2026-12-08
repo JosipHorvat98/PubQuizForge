@@ -9,6 +9,8 @@ import {
     getSubscriptionPeriodEnd
 } from "@/lib/subscriptions";
 import { grantCreditsForSubscription } from "@/lib/membership-credits";
+import { logAdminAction } from "@/lib/admin-audit";
+import { REFUND_REVOKES_ACCESS, revokeDownloadsForSession } from "@/lib/refunds";
 import {
     sendMembershipConfirmationEmail,
     sendPackPurchaseEmail
@@ -312,6 +314,62 @@ export async function GET() {
     });
 }
 
+/**
+ * Full refund of a pack purchase -> remove that session's download rows so the
+ * buyer can no longer re-download. Partial refunds are left alone.
+ * Stripe sends `charge.refunded` for both refunds created in the Dashboard and
+ * via the API.
+ */
+async function handleChargeRefunded(charge: Stripe.Charge): Promise<void> {
+    const fullyRefunded =
+        charge.refunded === true || charge.amount_refunded >= charge.amount;
+
+    console.warn("charge.refunded received:", {
+        charge: charge.id,
+        fullyRefunded,
+        amount: charge.amount,
+        amountRefunded: charge.amount_refunded
+    });
+
+    if (!fullyRefunded || !REFUND_REVOKES_ACCESS) {
+        return;
+    }
+
+    const paymentIntentId =
+        typeof charge.payment_intent === "string"
+            ? charge.payment_intent
+            : charge.payment_intent?.id ?? null;
+
+    if (!paymentIntentId) {
+        return;
+    }
+
+    const sessions = await stripe.checkout.sessions.list({
+        payment_intent: paymentIntentId,
+        limit: 5
+    });
+    const session = sessions.data[0];
+
+    if (!session) {
+        console.warn("No checkout session found for refunded charge", charge.id);
+        return;
+    }
+
+    const revoked = await revokeDownloadsForSession(session.id);
+
+    await logAdminAction({
+        adminEmail: "system:stripe",
+        action: "refund_revoked_downloads",
+        entityType: "checkout_session",
+        entityId: session.id,
+        meta: { charge: charge.id, revoked }
+    });
+
+    console.warn(
+        `Refund revoked ${revoked} download row(s) for session ${session.id}`
+    );
+}
+
 async function recordConsentFromSession(
     session: Stripe.Checkout.Session
 ): Promise<void> {
@@ -471,6 +529,13 @@ export async function POST(request: Request) {
                     await saveSubscriptionById(subscriptionId);
                 }
 
+                break;
+            }
+
+            case "charge.refunded": {
+                const charge = event.data.object as Stripe.Charge;
+
+                await handleChargeRefunded(charge);
                 break;
             }
 
