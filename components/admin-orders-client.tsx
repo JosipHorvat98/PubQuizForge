@@ -10,6 +10,8 @@ export type AdminOrderItem = {
     source: string | null;
     createdAt: string;
     packSlug: string | null;
+    downloadCount?: number;
+    firstDownloadedAt?: string | null;
 };
 
 export type AdminOrderGroup = {
@@ -122,6 +124,11 @@ export function AdminOrdersClient({ groups }: { groups: AdminOrderGroup[] }) {
                                                 {formatDate(item.createdAt)}
                                                 {item.packSlug
                                                     ? ` · /packs/${item.packSlug}`
+                                                    : ""}
+                                                {item.type === "pack"
+                                                    ? item.downloadCount && item.downloadCount > 0
+                                                        ? ` · Downloaded ×${item.downloadCount}`
+                                                        : " · Not downloaded"
                                                     : ""}
                                             </p>
                                         </div>

@@ -23,7 +23,7 @@ export default async function AdminOrdersPage() {
     const [downloadsResult, usersResult] = await Promise.all([
         supabaseAdmin
             .from("downloads")
-            .select("id, title, email, type, source, created_at, pack_slug")
+            .select("*")
             .order("created_at", { ascending: false })
             .limit(1000),
         supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 })
@@ -65,7 +65,11 @@ export default async function AdminOrdersPage() {
             type: String(row.type ?? ""),
             source: row.source ? String(row.source) : null,
             createdAt: String(row.created_at ?? ""),
-            packSlug: row.pack_slug ? String(row.pack_slug) : null
+            packSlug: row.pack_slug ? String(row.pack_slug) : null,
+            downloadCount: Number(row.download_count ?? 0),
+            firstDownloadedAt: row.first_downloaded_at
+                ? String(row.first_downloaded_at)
+                : null
         };
 
         if (item.source === "purchase") {

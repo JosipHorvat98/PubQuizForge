@@ -118,6 +118,23 @@ try {
     record("Confirm token redirect", false, error.message);
 }
 
+// Download tracking requires a signed-in user
+try {
+    const response = await fetch(`${BASE}/api/downloads/track`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: "test" })
+    });
+
+    record(
+        "Download tracking auth guard",
+        response.status === 401,
+        `HTTP ${response.status}`
+    );
+} catch (error) {
+    record("Download tracking auth guard", false, error.message);
+}
+
 const failed = results.filter((result) => !result.ok);
 
 console.log(

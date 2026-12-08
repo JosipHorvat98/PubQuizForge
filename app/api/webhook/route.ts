@@ -370,6 +370,71 @@ async function handleChargeRefunded(charge: Stripe.Charge): Promise<void> {
     );
 }
 
+/**
+ * Chargeback (bank dispute): revoke access immediately — the money is held
+ * pending the outcome and Stripe asks for evidence.
+ */
+async function handleDisputeCreated(dispute: Stripe.Dispute): Promise<void> {
+    const disputeWithPaymentIntent = dispute as Stripe.Dispute & {
+        payment_intent?: string | Stripe.PaymentIntent | null;
+    };
+
+    console.warn("charge.dispute.created:", {
+        dispute: dispute.id,
+        status: dispute.status,
+        amount: dispute.amount
+    });
+
+    let paymentIntentId =
+        typeof disputeWithPaymentIntent.payment_intent === "string"
+            ? disputeWithPaymentIntent.payment_intent
+            : disputeWithPaymentIntent.payment_intent?.id ?? null;
+
+    if (!paymentIntentId) {
+        const chargeId =
+            typeof dispute.charge === "string"
+                ? dispute.charge
+                : dispute.charge?.id;
+
+        if (chargeId) {
+            const charge = await stripe.charges.retrieve(chargeId);
+            paymentIntentId =
+                typeof charge.payment_intent === "string"
+                    ? charge.payment_intent
+                    : charge.payment_intent?.id ?? null;
+        }
+    }
+
+    if (!paymentIntentId) {
+        return;
+    }
+
+    const sessions = await stripe.checkout.sessions.list({
+        payment_intent: paymentIntentId,
+        limit: 5
+    });
+    const session = sessions.data[0];
+
+    if (!session) {
+        console.warn("No checkout session found for disputed charge", dispute.id);
+        return;
+    }
+
+    const revoked = await revokeDownloadsForSession(session.id);
+
+    await logAdminAction({
+        adminEmail: "system:stripe",
+        action: "dispute_revoked_downloads",
+        entityType: "checkout_session",
+        entityId: session.id,
+        meta: { dispute: dispute.id, revoked }
+    });
+
+    console.warn(
+        `Dispute revoked ${revoked} download row(s) for session ${session.id}`
+    );
+}
+
 async function recordConsentFromSession(
     session: Stripe.Checkout.Session
 ): Promise<void> {
@@ -536,6 +601,13 @@ export async function POST(request: Request) {
                 const charge = event.data.object as Stripe.Charge;
 
                 await handleChargeRefunded(charge);
+                break;
+            }
+
+            case "charge.dispute.created": {
+                const dispute = event.data.object as Stripe.Dispute;
+
+                await handleDisputeCreated(dispute);
                 break;
             }
 
