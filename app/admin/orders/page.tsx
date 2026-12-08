@@ -69,7 +69,11 @@ export default async function AdminOrdersPage() {
             downloadCount: Number(row.download_count ?? 0),
             firstDownloadedAt: row.first_downloaded_at
                 ? String(row.first_downloaded_at)
-                : null
+                : null,
+            canRefund:
+                String(row.type ?? "") === "pack" &&
+                String(row.source ?? "") === "purchase" &&
+                String(row.id ?? "").startsWith("cs_")
         };
 
         if (item.source === "purchase") {

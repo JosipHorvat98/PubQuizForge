@@ -19,19 +19,6 @@ export function DownloadsClient() {
   const [downloads, setDownloads] = useState<DownloadItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  async function trackDownload(id: string) {
-    try {
-      await fetch("/api/downloads/track", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id })
-      });
-    } catch {
-      // never block the download itself
-    }
-  }
-
   useEffect(() => {
     async function loadDownloads() {
       try {
@@ -92,9 +79,7 @@ export function DownloadsClient() {
 
               {item.type === "pack" && item.download_url ? (
                 <a
-                  href={item.download_url}
-                  download
-                  onClick={() => void trackDownload(item.id)}
+                  href={`/api/downloads/file?id=${encodeURIComponent(item.id)}`}
                   className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/10"
                 >
                   Download PDF

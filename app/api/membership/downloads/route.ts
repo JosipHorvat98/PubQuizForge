@@ -15,10 +15,7 @@ import {
     consumeCredit,
     getCreditsForEmail
 } from "@/lib/membership-credits";
-import {
-    createPackDownloadUrl,
-    packHasDownloadable
-} from "@/lib/pack-files";
+import { packHasDownloadable } from "@/lib/pack-files";
 
 export const dynamic = "force-dynamic";
 
@@ -179,35 +176,37 @@ export async function POST(request: Request) {
             }
         }
 
-        // Generate a short-lived signed Storage URL for the owning member.
-        const downloadUrl = await createPackDownloadUrl(pack);
-
-        if (!downloadUrl) {
+        // Serve through the watermarked download route (falls back to a signed
+        // URL inside that route if stamping/storage fails).
+        if (!packHasDownloadable(pack)) {
             return NextResponse.json(
                 { error: "This pack is not available right now. Please try again later." },
                 { status: 503 }
             );
         }
 
+        const downloadId = `${user.email}:${pack.id}:${Date.now()}`;
+        const fileUrl = `/api/downloads/file?id=${encodeURIComponent(downloadId)}`;
+
         // Record the member download. Best-effort: the link is handed out
         // regardless so a missing `source` column doesn't lock members out.
         try {
             await supabaseAdmin.from("downloads").upsert({
-                id: `${user.email}:${pack.id}:${Date.now()}`,
+                id: downloadId,
                 title: pack.title,
                 email: user.email,
                 type: "pack",
                 source: "membership",
                 created_at: new Date().toISOString(),
                 pack_slug: pack.id,
-                download_url: downloadUrl
+                download_url: null
             });
         } catch (error) {
             console.error("Unable to record member download:", error);
         }
 
         return NextResponse.json({
-            download_url: downloadUrl,
+            download_url: fileUrl,
             creditsAvailable
         });
     } catch (error) {

@@ -48,6 +48,7 @@ const ACTION_LABELS: Record<string, string> = {
     admin_subscription_resume: "Resumed subscription",
     admin_subscription_cancel_now: "Cancelled subscription immediately",
     admin_subscription_sync: "Synced subscriptions from Stripe",
+    admin_refund_pack: "Refunded a pack and revoked access",
     refund_revoked_downloads: "Revoked downloads after refund",
     dispute_revoked_downloads: "Revoked downloads after chargeback"
 };

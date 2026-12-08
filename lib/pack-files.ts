@@ -88,6 +88,32 @@ export async function createPackDownloadUrl(
     return null;
 }
 
+/** Downloads a pack's PDF bytes from the private Storage bucket. */
+export async function downloadPackPdf(
+    pack: Pick<Pack, "pdfPath">
+): Promise<Uint8Array | null> {
+    const objectName = packPdfObjectName(pack);
+
+    if (!objectName) {
+        return null;
+    }
+
+    try {
+        const { data, error } = await supabaseAdmin.storage
+            .from(PACK_STORAGE_BUCKET)
+            .download(objectName);
+
+        if (error || !data) {
+            return null;
+        }
+
+        return new Uint8Array(await data.arrayBuffer());
+    } catch (error) {
+        console.error("Unable to download pack PDF:", error);
+        return null;
+    }
+}
+
 /** Row shape used by the download-serving endpoints. */
 export type DownloadItem = {
     pack_slug: string | null;

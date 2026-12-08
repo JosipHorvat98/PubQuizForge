@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export type AdminOrderItem = {
     id: string;
@@ -12,6 +13,7 @@ export type AdminOrderItem = {
     packSlug: string | null;
     downloadCount?: number;
     firstDownloadedAt?: string | null;
+    canRefund?: boolean;
 };
 
 export type AdminOrderGroup = {
@@ -50,6 +52,49 @@ function sourceLabel(source: string | null): string {
 
 export function AdminOrdersClient({ groups }: { groups: AdminOrderGroup[] }) {
     const [query, setQuery] = useState("");
+    const [busyId, setBusyId] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
+    const router = useRouter();
+
+    async function refund(item: AdminOrderItem) {
+        const confirmed = window.confirm(
+            `Refund "${item.title}" in Stripe and revoke access?\n\nThis refunds the card payment in full.`
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        setBusyId(item.id);
+        setNotice(null);
+
+        try {
+            const response = await fetch("/api/admin/orders/refund", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ downloadId: item.id })
+            });
+
+            const result = (await response.json()) as {
+                error?: string;
+                amount?: number;
+                revoked?: number;
+            };
+
+            if (!response.ok) {
+                throw new Error(result.error ?? "Refund failed");
+            }
+
+            setNotice(
+                `Refunded €${((result.amount ?? 0) / 100).toFixed(2)} and revoked ${result.revoked ?? 0} item(s).`
+            );
+            router.refresh();
+        } catch (error) {
+            setNotice(error instanceof Error ? error.message : "Refund failed");
+        } finally {
+            setBusyId(null);
+        }
+    }
 
     const filtered = useMemo(() => {
         const needle = query.trim().toLowerCase();
@@ -83,6 +128,12 @@ export function AdminOrdersClient({ groups }: { groups: AdminOrderGroup[] }) {
             <p className="mt-3 text-xs text-[var(--muted)]">
                 {filtered.length} user(s)
             </p>
+
+            {notice ? (
+                <p className="mt-3 text-sm font-semibold text-[var(--gold)]">
+                    {notice}
+                </p>
+            ) : null}
 
             <div className="mt-5 grid gap-4">
                 {filtered.length === 0 ? (
@@ -146,6 +197,19 @@ export function AdminOrdersClient({ groups }: { groups: AdminOrderGroup[] }) {
                                             >
                                                 {sourceLabel(item.source)}
                                             </span>
+
+                                            {item.canRefund ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void refund(item)}
+                                                    disabled={busyId === item.id}
+                                                    className="rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-red-300 hover:bg-red-500/15 disabled:opacity-60"
+                                                >
+                                                    {busyId === item.id
+                                                        ? "Refunding…"
+                                                        : "Refund"}
+                                                </button>
+                                            ) : null}
 
                                             {item.packSlug ? (
                                                 <a

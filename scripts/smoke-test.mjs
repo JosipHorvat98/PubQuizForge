@@ -135,6 +135,23 @@ try {
     record("Download tracking auth guard", false, error.message);
 }
 
+// Watermarked file route requires a signed-in user (redirects to /login)
+try {
+    const response = await fetch(`${BASE}/api/downloads/file?id=test`, {
+        redirect: "manual"
+    });
+    const location = response.headers.get("location") ?? "";
+
+    record(
+        "Watermarked download auth guard",
+        (response.status === 307 || response.status === 308) &&
+            location.includes("/login"),
+        `HTTP ${response.status} ${location}`
+    );
+} catch (error) {
+    record("Watermarked download auth guard", false, error.message);
+}
+
 const failed = results.filter((result) => !result.ok);
 
 console.log(
