@@ -46,3 +46,14 @@ console.log(
         ? `006 double opt-in columns: MISSING (${optIn.error.message})`
         : "006 double opt-in columns: OK"
 );
+
+const tracking = await supabase
+    .from("downloads")
+    .select("download_count, first_downloaded_at, last_downloaded_at")
+    .limit(1);
+
+console.log(
+    tracking.error
+        ? `007 download tracking columns: MISSING (${tracking.error.message})`
+        : "007 download tracking columns: OK"
+);
